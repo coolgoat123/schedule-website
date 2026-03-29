@@ -31,6 +31,62 @@
             text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
         }
 
+        .login-section {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+        }
+
+        .login-section input {
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            font-size: 14px;
+            width: 200px;
+            margin-right: 10px;
+        }
+
+        .login-section button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            color: #1a1a2e;
+        }
+
+        .user-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 15px 25px;
+            margin-bottom: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .user-bar .user-info {
+            color: #fff;
+            font-size: 1.1rem;
+        }
+
+        .user-bar .switch-user-btn {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 8px 15px;
+            font-size: 12px;
+        }
+
         .input-section {
             background: rgba(255, 255, 255, 0.1);
             backdrop-filter: blur(10px);
@@ -47,7 +103,7 @@
             margin-bottom: 15px;
         }
 
-        input {
+        input[type="text"], input[type="date"], input[type="time"] {
             flex: 1;
             padding: 12px 15px;
             border: none;
@@ -187,13 +243,31 @@
             margin-bottom: 20px;
             opacity: 0.5;
         }
+
+        .hidden {
+            display: none !important;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>📅 My Schedule</h1>
         
-        <div class="input-section">
+        <!-- Login Section -->
+        <div class="login-section" id="loginSection">
+            <p style="color: #fff; margin-bottom: 15px;">Who's using the schedule?</p>
+            <input type="text" id="username" placeholder="Enter your name">
+            <button onclick="login()">Continue</button>
+        </div>
+
+        <!-- User Bar (shown after login) -->
+        <div class="user-bar hidden" id="userBar">
+            <div class="user-info">👤 <span id="currentUser"></span></div>
+            <button class="switch-user-btn" onclick="switchUser()">Switch User</button>
+        </div>
+
+        <!-- Input Section -->
+        <div class="input-section hidden" id="inputSection">
             <div class="input-group">
                 <input type="text" id="eventTitle" placeholder="Event title">
                 <input type="text" id="eventDesc" placeholder="Description (optional)">
@@ -205,7 +279,7 @@
             </div>
         </div>
 
-        <div class="filter-section">
+        <div class="filter-section hidden" id="filterSection">
             <button class="filter-btn active" onclick="filterEvents('all', this)">All Events</button>
             <button class="filter-btn" onclick="filterEvents('today', this)">Today</button>
             <button class="filter-btn" onclick="filterEvents('upcoming', this)">Upcoming</button>
@@ -223,14 +297,68 @@
     </div>
 
     <script>
-        let events = JSON.parse(localStorage.getItem('scheduleEvents')) || [];
+        let currentUser = localStorage.getItem('currentUser') || '';
+        let events = [];
         let currentFilter = 'all';
+
+        // Check if already logged in
+        if (currentUser) {
+            loadUserEvents();
+            showMainApp();
+        }
 
         // Set default date to today
         document.getElementById('eventDate').valueAsDate = new Date();
 
+        function login() {
+            const username = document.getElementById('username').value.trim();
+            if (!username) {
+                alert('Please enter your name');
+                return;
+            }
+            currentUser = username;
+            localStorage.setItem('currentUser', currentUser);
+            loadUserEvents();
+            showMainApp();
+        }
+
+        function switchUser() {
+            // Clear current user
+            currentUser = '';
+            localStorage.removeItem('currentUser');
+            
+            // Reset UI
+            document.getElementById('loginSection').classList.remove('hidden');
+            document.getElementById('userBar').classList.add('hidden');
+            document.getElementById('inputSection').classList.add('hidden');
+            document.getElementById('filterSection').classList.add('hidden');
+            document.getElementById('eventsContainer').innerHTML = `
+                <div class="empty-state">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <p>No events scheduled yet</p>
+                    <p>Add an event above to get started!</p>
+                </div>
+            `;
+        }
+
+        function loadUserEvents() {
+            const stored = localStorage.getItem('scheduleEvents_' + currentUser);
+            events = stored ? JSON.parse(stored) : [];
+        }
+
+        function showMainApp() {
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('userBar').classList.remove('hidden');
+            document.getElementById('inputSection').classList.remove('hidden');
+            document.getElementById('filterSection').classList.remove('hidden');
+            document.getElementById('currentUser').textContent = currentUser;
+            renderEvents();
+        }
+
         function saveEvents() {
-            localStorage.setItem('scheduleEvents', JSON.stringify(events));
+            localStorage.setItem('scheduleEvents_' + currentUser, JSON.stringify(events));
         }
 
         function addEvent() {
