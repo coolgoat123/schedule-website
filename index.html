@@ -35,24 +35,37 @@
             background: rgba(255, 255, 255, 0.1);
             backdrop-filter: blur(10px);
             border-radius: 15px;
-            padding: 25px;
+            padding: 35px;
             margin-bottom: 20px;
             border: 1px solid rgba(255, 255, 255, 0.2);
             text-align: center;
+            max-width: 400px;
+            margin: 0 auto 20px;
+        }
+
+        .login-section h2 {
+            color: #fff;
+            margin-bottom: 25px;
         }
 
         .login-section input {
-            padding: 12px 15px;
+            width: 100%;
+            padding: 14px 15px;
             border: none;
             border-radius: 8px;
             background: rgba(255, 255, 255, 0.9);
             font-size: 14px;
-            width: 200px;
-            margin-right: 10px;
+            margin-bottom: 15px;
+            outline: none;
+        }
+
+        .login-section input:focus {
+            box-shadow: 0 0 0 3px rgba(79, 172, 254, 0.5);
         }
 
         .login-section button {
-            padding: 12px 25px;
+            width: 100%;
+            padding: 14px;
             border: none;
             border-radius: 8px;
             cursor: pointer;
@@ -60,6 +73,24 @@
             font-weight: 600;
             background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
             color: #1a1a2e;
+            margin-bottom: 10px;
+        }
+
+        .login-section p {
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 20px;
+            font-size: 14px;
+        }
+
+        .login-section a {
+            color: #4facfe;
+            text-decoration: none;
+        }
+
+        .error {
+            color: #ff6b6b;
+            margin-bottom: 10px;
+            font-size: 14px;
         }
 
         .user-bar {
@@ -79,10 +110,9 @@
             font-size: 1.1rem;
         }
 
-        .user-bar .switch-user-btn {
-            background: rgba(255, 255, 255, 0.1);
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, 0.3);
+        .user-bar .logout-btn {
+            background: rgba(255, 100, 100, 0.2);
+            color: #ff6b6b;
             padding: 8px 15px;
             font-size: 12px;
         }
@@ -103,7 +133,7 @@
             margin-bottom: 15px;
         }
 
-        input[type="text"], input[type="date"], input[type="time"] {
+        input[type="text"], input[type="date"], input[type="time"], input[type="password"] {
             flex: 1;
             padding: 12px 15px;
             border: none;
@@ -221,13 +251,6 @@
             background: rgba(255, 100, 100, 0.4);
         }
 
-        .no-events {
-            text-align: center;
-            color: rgba(255, 255, 255, 0.5);
-            padding: 40px;
-            font-size: 1.1rem;
-        }
-
         .empty-state {
             display: flex;
             flex-direction: column;
@@ -255,15 +278,28 @@
         
         <!-- Login Section -->
         <div class="login-section" id="loginSection">
-            <p style="color: #fff; margin-bottom: 15px;">Who's using the schedule?</p>
-            <input type="text" id="username" placeholder="Enter your name">
-            <button onclick="login()">Continue</button>
+            <h2>🔐 Login</h2>
+            <div class="error hidden" id="loginError"></div>
+            <input type="text" id="loginUsername" placeholder="Username">
+            <input type="password" id="loginPassword" placeholder="Password">
+            <button onclick="login()">Login</button>
+            <p>Don't have an account? <a href="#" onclick="showSignup(event)">Sign up</a></p>
+        </div>
+
+        <!-- Signup Section -->
+        <div class="login-section hidden" id="signupSection">
+            <h2>📝 Sign Up</h2>
+            <div class="error hidden" id="signupError"></div>
+            <input type="text" id="signupUsername" placeholder="Choose a username">
+            <input type="password" id="signupPassword" placeholder="Choose a password">
+            <button onclick="signup()">Create Account</button>
+            <p>Already have an account? <a href="#" onclick="showLogin(event)">Login</a></p>
         </div>
 
         <!-- User Bar (shown after login) -->
         <div class="user-bar hidden" id="userBar">
             <div class="user-info">👤 <span id="currentUser"></span></div>
-            <button class="switch-user-btn" onclick="switchUser()">Switch User</button>
+            <button class="logout-btn" onclick="logout()">Logout</button>
         </div>
 
         <!-- Input Section -->
@@ -286,13 +322,6 @@
         </div>
 
         <div class="events-container" id="eventsContainer">
-            <div class="empty-state">
-                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                <p>No events scheduled yet</p>
-                <p>Add an event above to get started!</p>
-            </div>
         </div>
     </div>
 
@@ -301,46 +330,134 @@
         let events = [];
         let currentFilter = 'all';
 
+        // Get all registered users
+        function getUsers() {
+            const users = localStorage.getItem('registeredUsers');
+            return users ? JSON.parse(users) : {};
+        }
+
+        // Save user credentials
+        function saveUsers(users) {
+            localStorage.setItem('registeredUsers', JSON.stringify(users));
+        }
+
         // Check if already logged in
         if (currentUser) {
-            loadUserEvents();
-            showMainApp();
+            const users = getUsers();
+            if (users[currentUser]) {
+                loadUserEvents();
+                showMainApp();
+            } else {
+                // User no longer exists, logout
+                logout();
+            }
+        } else {
+            renderEmptyState();
         }
 
         // Set default date to today
         document.getElementById('eventDate').valueAsDate = new Date();
 
-        function login() {
-            const username = document.getElementById('username').value.trim();
-            if (!username) {
-                alert('Please enter your name');
+        function showSignup(e) {
+            e.preventDefault();
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('signupSection').classList.remove('hidden');
+            clearErrors();
+        }
+
+        function showLogin(e) {
+            e.preventDefault();
+            document.getElementById('signupSection').classList.add('hidden');
+            document.getElementById('loginSection').classList.remove('hidden');
+            clearErrors();
+        }
+
+        function clearErrors() {
+            document.getElementById('loginError').classList.add('hidden');
+            document.getElementById('signupError').classList.add('hidden');
+        }
+
+        function showError(elementId, message) {
+            const el = document.getElementById(elementId);
+            el.textContent = message;
+            el.classList.remove('hidden');
+        }
+
+        function signup() {
+            const username = document.getElementById('signupUsername').value.trim();
+            const password = document.getElementById('signupPassword').value.trim();
+
+            if (!username || !password) {
+                showError('signupError', 'Please fill in all fields');
                 return;
             }
+
+            if (username.length < 3) {
+                showError('signupError', 'Username must be at least 3 characters');
+                return;
+            }
+
+            if (password.length < 3) {
+                showError('signupError', 'Password must be at least 3 characters');
+                return;
+            }
+
+            const users = getUsers();
+            
+            if (users[username]) {
+                showError('signupError', 'Username already taken');
+                return;
+            }
+
+            // Create new user
+            users[username] = { password: password };
+            saveUsers(users);
+
+            // Log them in
             currentUser = username;
             localStorage.setItem('currentUser', currentUser);
             loadUserEvents();
             showMainApp();
         }
 
-        function switchUser() {
-            // Clear current user
+        function login() {
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+
+            if (!username || !password) {
+                showError('loginError', 'Please fill in all fields');
+                return;
+            }
+
+            const users = getUsers();
+            
+            if (!users[username] || users[username].password !== password) {
+                showError('loginError', 'Invalid username or password');
+                return;
+            }
+
+            // Login successful
+            currentUser = username;
+            localStorage.setItem('currentUser', currentUser);
+            loadUserEvents();
+            showMainApp();
+        }
+
+        function logout() {
             currentUser = '';
             localStorage.removeItem('currentUser');
+            events = [];
             
             // Reset UI
             document.getElementById('loginSection').classList.remove('hidden');
+            document.getElementById('signupSection').classList.add('hidden');
             document.getElementById('userBar').classList.add('hidden');
             document.getElementById('inputSection').classList.add('hidden');
             document.getElementById('filterSection').classList.add('hidden');
-            document.getElementById('eventsContainer').innerHTML = `
-                <div class="empty-state">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    <p>No events scheduled yet</p>
-                    <p>Add an event above to get started!</p>
-                </div>
-            `;
+            document.getElementById('loginUsername').value = '';
+            document.getElementById('loginPassword').value = '';
+            clearErrors();
+            renderEmptyState();
         }
 
         function loadUserEvents() {
@@ -350,6 +467,7 @@
 
         function showMainApp() {
             document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('signupSection').classList.add('hidden');
             document.getElementById('userBar').classList.remove('hidden');
             document.getElementById('inputSection').classList.remove('hidden');
             document.getElementById('filterSection').classList.remove('hidden');
@@ -431,6 +549,17 @@
             return dateStr >= getTodayString();
         }
 
+        function renderEmptyState() {
+            document.getElementById('eventsContainer').innerHTML = `
+                <div class="empty-state">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <p>Please login to see your schedule</p>
+                </div>
+            `;
+        }
+
         function renderEvents() {
             const container = document.getElementById('eventsContainer');
             
@@ -486,7 +615,11 @@
         }
 
         // Initial render
-        renderEvents();
+        if (currentUser) {
+            renderEvents();
+        } else {
+            renderEmptyState();
+        }
     </script>
 </body>
 </html>
